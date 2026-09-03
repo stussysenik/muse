@@ -1,0 +1,13 @@
+{
+  "name": "muse",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Muse — a store and builder for meditation apps. C++ IR kernel.",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "start": "./build/muse_store 8080",
+    "test": "g++ -std=c++17 -I src/kernel/include tests/test_kernel.cpp -o build/muse_test && ./build/muse_test && g++ -std=c++17 -O2 -DMUSE_TEST -pthread -I src/kernel/include -I src/emit/include -I src/store -I src/layout -I src/pages tests/test_server.cpp src/store/server.cpp -o build/muse_srv_test && ./build/muse_srv_test",
+    "clean": "rm -rf build dist"
+  }
+}

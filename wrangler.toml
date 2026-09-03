@@ -1,0 +1,11 @@
+# Cloudflare Pages deployment config for the Muse meditation app.
+# The build output is a static site in `dist/` (emitted standalone HTML).
+name = "muse-meditation"
+compatibility_date = "2026-09-03"
+
+[build]
+command = "bash scripts/build.sh"
+
+# Pages: the directory that holds the final static assets.
+[pages]
+dist = "dist"

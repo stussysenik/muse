@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muse — Builder</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif;
+background:#05070f;color:#e8ecff;height:100vh;display:flex;flex-direction:column;overflow:hidden;
+-webkit-font-smoothing:antialiased;}
+header{display:flex;align-items:center;gap:16px;padding:14px 22px;border-bottom:1px solid rgba(255,255,255,0.08);
+background:#05070f;z-index:5;}
+header h1{font-size:16px;font-weight:600;letter-spacing:-0.01em;}
+header .tag{font-size:12px;opacity:.5;}
+header .spacer{flex:1;}
+.field-inline{display:flex;align-items:center;gap:6px;font-size:12px;opacity:.7;}
+.field-inline input{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);
+color:#e8ecff;padding:5px 8px;border-radius:8px;font-size:12px;width:120px;}
+.btn{appearance:none;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);
+color:#e8ecff;font-size:13px;padding:8px 14px;border-radius:10px;cursor:pointer;transition:background .15s;}
+.btn:hover{background:rgba(255,255,255,0.12);}
+.btn-primary{background:#5b8cff;color:#fff;border-color:transparent;}
+.btn-primary:hover{background:#6f99ff;}
+.btn-danger{background:rgba(220,50,50,.18);border-color:rgba(220,50,50,.4);}
+.btn-danger:hover{background:rgba(220,50,50,.3);}
+main{display:flex;flex:1;min-height:0;}
+#toolbar{width:210px;border-right:1px solid rgba(255,255,255,0.08);padding:16px;display:flex;
+flex-direction:column;gap:8px;overflow-y:auto;}
+#toolbar h2{font-size:11px;letter-spacing:0.1em;text-transform:uppercase;opacity:.5;margin:8px 0 2px;}
+#toolbar .row{display:flex;gap:8px;}
+#toolbar .row .btn{flex:1;}
+#toolbar .hint{font-size:12px;opacity:.45;line-height:1.5;margin-top:auto;}
+#stageWrap{flex:1;display:flex;align-items:center;justify-content:center;background:#070a14;
+position:relative;overflow:auto;}
+#stage{position:relative;width:400px;height:800px;flex:none;
+background:#0b1020;border-radius:18px;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.5);}
+.node{position:absolute;cursor:move;user-select:none;}
+.node.selected{outline:2px solid #5b8cff;outline-offset:2px;}
+.handle{position:absolute;width:9px;height:9px;background:#5b8cff;border:2px solid #fff;border-radius:2px;
+bottom:-5px;right:-5px;cursor:nwse-resize;display:none;}
+.node.selected .handle{display:block;}
+#inspector{width:270px;border-left:1px solid rgba(255,255,255,0.08);padding:16px;overflow-y:auto;}
+#inspector h2{font-size:11px;letter-spacing:0.1em;text-transform:uppercase;opacity:.5;margin-bottom:10px;}
+.field{margin-bottom:12px;}
+.field label{display:block;font-size:11px;opacity:.6;margin-bottom:5px;}
+.field input,.field select{width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);
+color:#e8ecff;padding:8px 10px;border-radius:8px;font-size:13px;}
+.field input[type="color"]{height:36px;padding:2px;cursor:pointer;}
+.field .dual{display:flex;gap:8px;}
+.field .dual > div{flex:1;}
+.hint{font-size:12px;opacity:.45;line-height:1.5;}
+.row{display:flex;gap:8px;}
+#status{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:rgba(20,28,50,.95);
+border:1px solid rgba(255,255,255,.12);padding:10px 18px;border-radius:10px;font-size:13px;
+backdrop-filter:blur(8px);opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;}
+#status.show{opacity:1;}
+@keyframes breathe{0%,100%{transform:scale(0.55);}50%{transform:scale(1);}}
+.breath{animation:breathe 8s ease-in-out infinite;}
+</style>
+</head>
+<body>
+<header>
+  <h1>Muse <span style="opacity:.4;font-weight:400;">Builder</span></h1>
+  <span class="tag">C++ IR kernel</span>
+  <span class="spacer"></span>
+  <div class="field-inline"><label>Name</label><input id="meta-name" value="__NAME__"></div>
+  <div class="field-inline"><label>Theme</label>
+    <select id="meta-theme">
+      <option value="calm">calm</option><option value="focus">focus</option>
+      <option value="sleep">sleep</option><option value="reset">reset</option>
+    </select>
+  </div>
+  <div class="field-inline"><label>Sec</label><input id="meta-dur" type="number" value="__DUR__" min="30" max="3600"></div>
+  <button class="btn" id="btn-preview">Preview</button>
+  <button class="btn btn-primary" id="btn-publish">Publish</button>
+</header>
+<main>
+  <aside id="toolbar">
+    <h2>Add node</h2>
+    <div class="row"><button class="btn" data-add="rounded">Circle</button><button class="btn" data-add="quad">Rect</button></div>
+    <div class="row"><button class="btn" data-add="text">Text</button><button class="btn" data-add="image">Image</button></div>
+    <h2>Scene</h2>
+    <div class="row"><button class="btn" id="btn-undo">Undo</button><button class="btn btn-danger" id="btn-clear">Clear</button></div>
+    <p class="hint">Click a node to select. Drag to move. Drag the corner handle to resize. The canvas is the 400x800 app stage.</p>
+  </aside>
+  <div id="stageWrap"><div id="stage"></div></div>
+  <aside id="inspector">
+    <h2>Inspector</h2>
+    <div id="insp-empty" class="hint">Select a node to edit its properties.</div>
+    <div id="insp-body" style="display:none;"></div>
+  </aside>
+</main>
+<div id="status"></div>
+<script>
+const STAGE_W=400, STAGE_H=800;
+let nodes=[], selected=null, history=[], drag=null, nid=0;
+const stage=document.getElementById('stage');
+const inspEmpty=document.getElementById('insp-empty');
+const inspBody=document.getElementById('insp-body');
+document.getElementById('meta-theme').value='__THEME__';
+
+function uid(n){return n||('n'+(++nid));}
+function snap(){history.push(JSON.stringify(nodes));if(history.length>60)history.shift();}
+function undo(){if(history.length){nodes=JSON.parse(history.pop());nid=nodes.reduce((m,n)=>Math.max(m,parseInt(String(n.id).replace(/\D/g,''))||0),0);selected=null;render();closeInsp();}}
+
+// --- Snapshot (de)serialization: must match the C++ protocol decoder. -----
+function toSnapshot(name,theme,duration){
+  const ns=nodes.map(n=>({id:n.id,name:n.name,kind:n.kind,x:n.x,y:n.y,w:n.w,h:n.h,
+    fill:n.fill,radius:n.radius,font:n.font,color:n.color,axis:n.axis,visible:n.visible,
+    ...(n.text?{text:n.text}:{}),...(n.src?{src:n.src}:{}),children:n.children||[]}));
+  return JSON.stringify({tag:'snapshot',name,duration,theme,nodes:ns});
+}
+function fromSnapshot(snap){
+  const s=JSON.parse(snap);
+  return (s.nodes||[]).map(n=>({id:uid(n.id),name:n.name||n.id,kind:n.kind||'quad',
+    x:+n.x||0,y:+n.y||0,w:+n.w||120,h:+n.h||120,fill:n.fill||'#5b8cff',
+    radius:+n.radius||0,font:+n.font||16,color:n.color||'#e8ecff',axis:n.axis||'v',
+    visible:n.visible!==false,text:n.text||'',src:n.src||'',children:n.children||[]}));
+}
+
+function addNode(kind){
+  snap();
+  const defs={
+    rounded:{kind:'rounded',name:'circle',w:200,h:200,x:100,y:200,fill:'#5b8cff',radius:100},
+    quad:{kind:'quad',name:'rect',w:200,h:160,x:100,y:220,fill:'#16203a'},
+    text:{kind:'text',name:'title',w:400,h:44,x:0,y:60,fill:'#000000',font:30,color:'#e8ecff',text:'Breathe'},
+    image:{kind:'image',name:'photo',w:200,h:200,x:100,y:200,src:''}
+  };
+  const d={...defs[kind],id:uid(),visible:true,axis:'v',children:[]};
+  nodes.push(d);select(d.id);render();status('Added '+kind);}
+
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+function render(){
+  stage.innerHTML='';
+  for(const n of nodes){
+    if(!n.visible) continue;
+    const el=document.createElement('div');
+    el.className='node'+(selected&&selected.id===n.id?' selected':'');
+    el.dataset.id=n.id;
+    el.style.left=n.x+'px';el.style.top=n.y+'px';el.style.width=n.w+'px';el.style.height=n.h+'px';
+    if(n.kind==='text'){
+      el.style.background='transparent';
+      el.innerHTML='<span style="color:'+n.color+';font-size:'+n.font+'px;line-height:'+n.h+'px;'+
+        'text-align:center;display:block;white-space:nowrap;overflow:hidden;">'+esc(n.text||'')+'</span>';
+    } else if(n.kind==='image'){
+      el.style.background='#16203a';
+      el.innerHTML=n.src?'<img src="'+esc(n.src)+'" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:'+n.radius+'px;">':'<span style="display:flex;align-items:center;justify-content:center;height:100%;opacity:.3;font-size:12px;">no image</span>';
+      el.style.borderRadius=n.radius+'px';
+    } else {
+      el.style.background=n.fill;el.style.borderRadius=n.radius+'px';
+    }
+    if(n.kind==='rounded'&&/circle|breath/.test(n.name)) el.classList.add('breath');
+    if(selected&&selected.id===n.id){const h=document.createElement('div');h.className='handle';el.appendChild(h);}
+    stage.appendChild(el);
+  }
+  bindNodes();
+}
+
+function bindNodes(){
+  stage.querySelectorAll('.node').forEach(el=>{
+    el.addEventListener('mousedown',e=>{
+      e.stopPropagation();
+      const n=nodes.find(x=>x.id===el.dataset.id);if(!n)return;
+      select(n.id);render();
+      drag={n,dx:e.clientX-n.x,dy:e.clientY-n.y,move:true};
+    });
+  });
+  stage.addEventListener('mousedown',e=>{if(e.target===stage){selected=null;render();closeInsp();}});
+  const handle=stage.querySelector('.selected .handle');
+  if(handle) handle.addEventListener('mousedown',e=>{e.stopPropagation();drag={n:selected,resize:true};});
+}
+
+function select(id){selected=nodes.find(n=>n.id===id);render();openInsp();}
+
+function openInsp(){
+  if(!selected){inspEmpty.style.display='';inspBody.style.display='none';return;}
+  inspEmpty.style.display='none';inspBody.style.display='block';
+  const n=selected;
+  inspBody.innerHTML=
+    '<div class="field"><label>Kind</label><input value="'+n.kind+'" disabled></div>'+
+    '<div class="field dual"><div><label>X</label><input type="number" data-k="x" value="'+n.x+'"></div>'+
+    '<div><label>Y</label><input type="number" data-k="y" value="'+n.y+'"></div></div>'+
+    '<div class="field dual"><div><label>Width</label><input type="number" data-k="w" value="'+n.w+'"></div>'+
+    '<div><label>Height</label><input type="number" data-k="h" value="'+n.h+'"></div></div>'+
+    '<div class="field"><label>Fill</label><input type="color" data-k="fill" value="'+n.fill+'"></div>'+
+    '<div class="field"><label>Corner radius</label><input type="number" data-k="radius" value="'+n.radius+'"></div>'+
+    (n.kind==='text'?('<div class="field"><label>Text</label><input data-k="text" value="'+esc(n.text)+'"></div>'+
+    '<div class="field"><label>Font size</label><input type="number" data-k="font" value="'+n.font+'"></div>'+
+    '<div class="field"><label>Color</label><input type="color" data-k="color" value="'+n.color+'"></div>'):'')+
+    (n.kind==='image'?('<div class="field"><label>Image URL</label><input data-k="src" value="'+esc(n.src)+'"></div>'):'')+
+    '<div class="field"><label><input type="checkbox" data-k="visible" '+(n.visible?'checked="checked"':'')+'> visible</label></div>'+
+    '<button class="btn btn-danger" id="btn-del" style="width:100%;margin-top:6px;">Delete node</button>';
+  inspBody.querySelectorAll('input[data-k]').forEach(inp=>{
+    inp.addEventListener('input',()=>{snap();const k=inp.dataset.k;
+      if(k==='visible')n.visible=inp.checked;
+      else if(k==='text'||k==='src'||k==='fill'||k==='color')n[k]=inp.value;
+      else n[k]=parseFloat(inp.value)||0;
+      render();});
+  });
+  const del=inspBody.querySelector('#btn-del');
+  if(del) del.addEventListener('click',()=>{snap();nodes=nodes.filter(x=>x.id!==selected.id);selected=null;render();closeInsp();status('Deleted node');});
+}
+function closeInsp(){inspEmpty.style.display='';inspBody.style.display='none';}
+
+// --- drag / resize ----------------------------------------------------------
+window.addEventListener('mousemove',e=>{
+  if(!drag)return;const n=drag.n;
+  if(drag.move){n.x=Math.max(0,Math.min(STAGE_W-n.w,Math.round(e.clientX-drag.dx)));n.y=Math.max(0,Math.min(STAGE_H-n.h,Math.round(e.clientY-drag.dy)));render();}
+  else if(drag.resize){n.w=Math.max(20,Math.round(e.clientX-n.x));n.h=Math.max(20,Math.round(e.clientY-n.y));render();}
+});
+window.addEventListener('mouseup',()=>{drag=null;});
+
+// --- toolbar ----------------------------------------------------------------
+document.querySelectorAll('[data-add]').forEach(b=>b.addEventListener('click',()=>addNode(b.dataset.add)));
+document.getElementById('btn-undo').addEventListener('click',undo);
+document.getElementById('btn-clear').addEventListener('click',()=>{if(nodes.length&&confirm('Clear the whole scene?')){snap();nodes=[];selected=null;render();closeInsp();status('Cleared');}});
+
+function status(t){const s=document.getElementById('status');s.textContent=t;s.classList.add('show');clearTimeout(status._t);status._t=setTimeout(()=>s.classList.remove('show'),1800);}
+
+// --- publish / preview ------------------------------------------------------
+document.getElementById('btn-publish').addEventListener('click',async()=>{
+  if(!nodes.length){status('Add a node first');return;}
+  const name=document.getElementById('meta-name').value||'Untitled';
+  const theme=document.getElementById('meta-theme').value;
+  const dur=parseInt(document.getElementById('meta-dur').value)||240;
+  const snap=toSnapshot(name,theme,dur);
+  try{
+    const r=await fetch('/api/builder/publish',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({snapshot:snap})});
+    const d=await r.json();
+    if(d.id){status('Published! Opening…');setTimeout(()=>location='/app/'+d.id,600);}
+    else status('Publish failed: '+(d.error||'unknown'));
+  }catch(err){status('Network error');}
+});
+document.getElementById('btn-preview').addEventListener('click',async()=>{
+  const name=document.getElementById('meta-name').value||'preview';
+  const theme=document.getElementById('meta-theme').value;
+  const dur=parseInt(document.getElementById('meta-dur').value)||240;
+  const snap=toSnapshot(name,theme,dur);
+  try{
+    const r=await fetch('/api/render',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({snapshot:snap})});
+    const html=await r.text();
+    const w=window.open('','_blank','width=420,height=860');w.document.write(html);
+  }catch(err){status('Preview failed');}
+});
+
+// --- init: preload an existing scene if present ---------------------------
+const PRELOAD=__PRELOAD__;
+if(PRELOAD){try{nodes=fromSnapshot(PRELOAD);nid=nodes.reduce((m,n)=>Math.max(m,parseInt(String(n.id).replace(/\D/g,''))||0),0);}catch(e){}}
+render();
+</script>
+</body>
+</html>
